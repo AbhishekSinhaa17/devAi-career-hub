@@ -17,18 +17,96 @@ if (!MONGO_URI) {
 
 export let dbReady = false;
 
+const INITIAL_RETRY_DELAY_MS = 3_000;
+const MAX_RETRY_DELAY_MS = 60_000;
+
+let isConnecting = false;
+let isShuttingDown = false;
+let retryAttempt = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let listenersRegistered = false;
+
+function clearRetryTimer() {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+}
+
+function scheduleReconnect() {
+  if (isShuttingDown || retryTimer || mongoose.connection.readyState === 1) {
+    return;
+  }
+
+  const delayMs = Math.min(INITIAL_RETRY_DELAY_MS * Math.pow(2, retryAttempt), MAX_RETRY_DELAY_MS);
+  retryAttempt += 1;
+
+  logger.warn({ delayMs, attempt: retryAttempt }, "Scheduling MongoDB reconnection attempt");
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void connectToDatabase();
+  }, delayMs);
+  retryTimer.unref();
+}
+
+function registerConnectionListeners() {
+  if (listenersRegistered) {
+    return;
+  }
+  listenersRegistered = true;
+
+  mongoose.connection.on("connected", () => {
+    dbReady = true;
+    retryAttempt = 0;
+    clearRetryTimer();
+    logger.info("MongoDB connection established");
+  });
+
+  mongoose.connection.on("reconnected", () => {
+    dbReady = true;
+    retryAttempt = 0;
+    clearRetryTimer();
+    logger.info("MongoDB reconnected");
+  });
+
+  mongoose.connection.on("disconnected", () => {
+    dbReady = false;
+    if (!isShuttingDown && !isConnecting) {
+      logger.warn("MongoDB disconnected — scheduling reconnect");
+      scheduleReconnect();
+    }
+  });
+
+  mongoose.connection.on("error", (err) => {
+    logger.error({ err }, "MongoDB connection error");
+  });
+}
+
 async function connectToDatabase() {
+  if (isShuttingDown || isConnecting || mongoose.connection.readyState === 1) {
+    return;
+  }
+
+  registerConnectionListeners();
+  clearRetryTimer();
+  isConnecting = true;
+
   try {
     await mongoose.connect(MONGO_URI!, {
-      maxPoolSize: 5,             // max concurrent connections (free-tier friendly)
-      minPoolSize: 1,             // keep at least 1 warm connection
-      socketTimeoutMS: 45_000,    // close sockets after 45s of inactivity
-      serverSelectionTimeoutMS: 10_000, // fail fast if no server found in 10s
+      maxPoolSize: 5, // max concurrent connections (free-tier friendly)
+      minPoolSize: 1, // keep at least 1 warm connection
+      socketTimeoutMS: 45_000, // close sockets after 45s of inactivity
+      serverSelectionTimeoutMS: 15_000, // allow Atlas M0 wakeup time before retrying
     });
     dbReady = true;
+    retryAttempt = 0;
     logger.info("Connected to MongoDB successfully");
   } catch (error) {
+    dbReady = false;
     logger.error({ err: error }, "Failed to connect to MongoDB");
+    scheduleReconnect();
+  } finally {
+    isConnecting = false;
   }
 }
 
@@ -61,6 +139,8 @@ function startKeepAlive() {
 
 function setupGracefulShutdown(server: http.Server) {
   const shutdown = async (signal: string) => {
+    isShuttingDown = true;
+    clearRetryTimer();
     logger.info(`${signal} received — shutting down gracefully`);
 
     server.close(() => {
