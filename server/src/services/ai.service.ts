@@ -5,12 +5,13 @@ import { AiUsageEvent } from "../models/AiUsageEvent.js";
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const DEFAULT_GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
 const MODEL_PRICING: Record<string, { in: number; out: number }> = {
   "gemini-2.5-flash": { in: 0.000075, out: 0.0003 },
-  "llama-3.3-70b-versatile": { in: 0.00059, out: 0.00079 },
+  "openai/gpt-oss-120b": { in: 0.00033, out: 0.00071 },
+  "openai/gpt-oss-20b": { in: 0.00017, out: 0.00036 },
   "gpt-4o": { in: 0.005, out: 0.015 },
   "gpt-4o-mini": { in: 0.00015, out: 0.0006 },
 };
@@ -39,7 +40,7 @@ async function logUsage(ctx: LogContext, usage: AiUsage, status: string) {
   try {
     await AiUsageEvent.create({
       userId: ctx.userId ? new mongoose.Types.ObjectId(ctx.userId) : undefined,
-      clientIp: ctx.clientIp,
+      clientIp: ctx.clientIp ?? undefined,
       endpoint: ctx.endpoint,
       aiModel: usage.model,
       promptTokens: usage.prompt_tokens,
@@ -151,6 +152,7 @@ async function rawCall(opts: {
           clearTimeout(timeoutId);
           return res;
         } catch (err: any) {
+          console.warn("[DevAI] Gemini call failed, falling back to Groq:", err?.message || err);
           lastError = err;
         }
       }
@@ -163,6 +165,7 @@ async function rawCall(opts: {
           clearTimeout(timeoutId);
           return res;
         } catch (err: any) {
+          console.warn("[DevAI] Gemini call failed, falling back to Groq:", err?.message || err);
           lastError = err;
         }
       }
