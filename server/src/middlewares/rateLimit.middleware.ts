@@ -12,6 +12,7 @@ export const apiLimiterMinuteIp = rateLimit({
   max: parseInt(process.env.AI_RATE_LIMIT_PER_MINUTE_IP || "15", 10),
   standardHeaders: true,
   legacyHeaders: false,
+  passOnStoreError: true,
   store: new MongoStore({
     uri: MONGO_URI,
     collectionName: "rateLimitsMinuteIp",
@@ -27,8 +28,9 @@ export const apiLimiterDailyAuth = rateLimit({
   max: parseInt(process.env.AI_RATE_LIMIT_DAILY_AUTH || "100", 10),
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req, res) => {
-    return req.user?.id || ipKeyGenerator(req, res) || "unknown";
+  passOnStoreError: true,
+  keyGenerator: (req) => {
+    return req.user?.id || ipKeyGenerator(req.ip || "unknown");
   },
   store: new MongoStore({
     uri: MONGO_URI,

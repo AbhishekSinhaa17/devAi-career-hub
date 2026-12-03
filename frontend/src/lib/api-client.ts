@@ -41,3 +41,18 @@ export const serverApiClient = axios.create({
     "Content-Type": "application/json",
   }
 });
+
+serverApiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const serverMessage =
+      error?.response?.data?.message ||
+      error?.response?.data?.error;
+    if (typeof serverMessage === "string" && serverMessage.trim()) {
+      const wrapped = new Error(serverMessage);
+      (wrapped as any).status = error?.response?.status;
+      return Promise.reject(wrapped);
+    }
+    return Promise.reject(error);
+  }
+);
