@@ -32,16 +32,20 @@ export function PageLoadingState({
         <div
           className="h-16 w-16 rounded-full"
           style={{
-            border: "2px solid rgba(99,102,241,0.15)",
             borderTop: "2px solid #6366f1",
+            borderRight: "2px solid rgba(99,102,241,0.15)",
+            borderBottom: "2px solid rgba(99,102,241,0.15)",
+            borderLeft: "2px solid rgba(99,102,241,0.15)",
             animation: "spin-slow 1s linear infinite",
           }}
         />
         <div
           className="absolute inset-2 rounded-full"
           style={{
-            border: "2px solid rgba(99,102,241,0.08)",
+            borderTop: "2px solid rgba(99,102,241,0.08)",
+            borderRight: "2px solid rgba(99,102,241,0.08)",
             borderBottom: "2px solid #8b5cf6",
+            borderLeft: "2px solid rgba(99,102,241,0.08)",
             animation: "spin-slow 1.5s linear infinite reverse",
           }}
         />

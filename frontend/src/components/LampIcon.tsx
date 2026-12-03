@@ -169,8 +169,10 @@ export function LampIcon({ isOn, onToggle, className = "" }: LampIconProps) {
               ? "0 4px 15px rgba(253,224,71,0.6), 0 8px 25px rgba(254,240,138,0.3), inset 0 -5px 15px #ffffff" 
               : "inset 0 -3px 8px rgba(0,0,0,0.3)",
             transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-            border: isOn ? "none" : "1px solid #94a3b8",
             borderTop: "none",
+            borderRight: isOn ? "none" : "1px solid #94a3b8",
+            borderBottom: isOn ? "none" : "1px solid #94a3b8",
+            borderLeft: isOn ? "none" : "1px solid #94a3b8",
             zIndex: -1,
           }}
         />
@@ -207,9 +209,11 @@ export function LampIcon({ isOn, onToggle, className = "" }: LampIconProps) {
             style={{
               width: 3,
               height: 42,
-              background: isOn ? "linear-gradient(to bottom, rgba(254,240,138,0.8), #9ca3af)" : "#6b7280",
-              backgroundImage: "repeating-linear-gradient(to bottom, transparent, transparent 2px, rgba(0,0,0,0.3) 2px, rgba(0,0,0,0.3) 4px)",
-              transition: "background 0.3s",
+              backgroundColor: isOn ? "#9ca3af" : "#6b7280",
+              backgroundImage: isOn
+                ? "repeating-linear-gradient(to bottom, transparent, transparent 2px, rgba(0,0,0,0.3) 2px, rgba(0,0,0,0.3) 4px), linear-gradient(to bottom, rgba(254,240,138,0.8), #9ca3af)"
+                : "repeating-linear-gradient(to bottom, transparent, transparent 2px, rgba(0,0,0,0.3) 2px, rgba(0,0,0,0.3) 4px)",
+              transition: "background-color 0.3s",
             }}
           />
           {/* Pull knob */}
